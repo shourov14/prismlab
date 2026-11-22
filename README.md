@@ -154,3 +154,12 @@ This repository includes a `render.yaml` Blueprint for a starter deployment. It 
 - Image-processing workloads such as K-Means and FFT can use substantial memory/CPU. Test with smaller images first and monitor Render logs/resources.
 - The current application has no user authentication or per-user rate limiting. Treat the first deployment as a public demo; do not publish sensitive/private images or expose it to heavy untrusted use. Add abuse protection before promoting it as a public production service.
 - Keep GitHub and hosting account credentials private. Never commit passwords, API tokens, private keys, or `.env` files.
+
+
+## Progressive Web App (PWA)
+
+PrismLab includes a web app manifest, Android-ready app icons, and a root-scoped service worker. Open the deployed HTTPS site in Chrome on Android and choose **Install app** (or use the browser menu if the install button is not offered).
+
+The service worker caches the application shell and static interface assets so the workspace can reopen offline after the first successful visit. Image upload analysis and image-processing operations still require an internet connection because they are handled by the Flask/OpenCV service on Render. API requests (`/analyze`, `/process`, and `/health`) are deliberately not cached.
+
+The PWA install prompt is browser-controlled and is shown only when the browser considers the site installable. The in-app Install app button invokes the native prompt when available and otherwise explains the Chrome menu fallback.

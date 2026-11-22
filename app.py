@@ -86,6 +86,18 @@ def health():
     """Lightweight health endpoint for the hosting platform."""
     return jsonify({"status": "ok", "service": "PrismLab"}), 200
 
+@app.get("/service-worker.js")
+def service_worker():
+    """Serve the PWA service worker at the site root so it can control the app scope."""
+    response = send_file(
+        os.path.join(app.root_path, "static", "service-worker.js"),
+        mimetype="application/javascript",
+        max_age=0,
+    )
+    response.headers["Cache-Control"] = "no-cache"
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
+
 @app.post("/analyze")
 def analyze():
     """Analyze an uploaded image without changing its pixels."""
