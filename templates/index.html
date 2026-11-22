@@ -1,11 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<meta name="description" content="PrismLab — Digital Image Processing Studio for learning and experimentation.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PrismLab">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>PrismLab — Digital Image Processing Studio</title>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='prismlab-mark.svg') }}">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=10">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=11">
 </head>
 <body>
 <div class="app-shell">
@@ -32,8 +40,9 @@
     <div class="sidebar-bottom"><div class="status-dot"></div><span>Local processing enabled</span><small>V1.0 · DIP LAB</small></div>
   </aside>
   <main class="main">
-    <header class="topbar"><div class="mobile-brand"><img class="brand-symbol" src="{{ url_for('static', filename='prismlab-mark.svg') }}" alt=""><b>PrismLab</b></div><div class="crumb">Workspace <span>/</span> <b id="crumbName">Overview</b></div><div class="top-actions"><span class="privacy"><i></i> Local &amp; private</span><button class="export-btn" id="downloadBtn"><span class="export-icon">↓</span><span>Export PNG</span></button></div></header>
+    <header class="topbar"><div class="mobile-brand"><img class="brand-symbol" src="{{ url_for('static', filename='prismlab-mark.svg') }}" alt=""><b>PrismLab</b></div><div class="crumb">Workspace <span>/</span> <b id="crumbName">Overview</b></div><div class="top-actions"><button class="install-btn" id="installBtn" type="button" aria-label="Install PrismLab"><span class="install-icon" aria-hidden="true">↓</span><span>Install app</span></button><span class="privacy"><i></i> Local &amp; private</span><button class="export-btn" id="downloadBtn"><span class="export-icon">↓</span><span>Export PNG</span></button></div></header>
     <nav class="mobile-nav" id="mobileNav" aria-label="Module navigation"></nav>
+    <div class="network-notice" id="networkNotice" role="status" aria-live="polite" hidden><b>Offline mode</b><span>The PrismLab interface is available from cache. Connect to the internet to upload, analyze or process images.</span></div>
     <section class="welcome" id="welcome"><div class="welcome-copy"><div class="eyebrow"><span class="eyebrow-dot"></span> DIGITAL IMAGE PROCESSING · CREATIVE WORKSPACE</div><h1>Make every pixel <em>count.</em></h1><p>A practical image processing studio inspired by your DIP laboratory modules.</p><div class="welcome-meta"><span><i></i> 13 processing modules</span><span><i></i> Local image processing</span></div></div><div class="welcome-chip"><span>DIP LAB</span></div></section>
     <section class="editor-grid">
       <div class="canvas-column">
@@ -74,5 +83,5 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<script src="{{ url_for('static', filename='app.js') }}?v=10"></script>
+<script src="{{ url_for('static', filename='app.js') }}?v=11"></script>
 </body></html>
