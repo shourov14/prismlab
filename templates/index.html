@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PrismLab — Digital Image Processing Studio</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='prismlab-mark.svg') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=10">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand"><img class="brand-symbol" src="{{ url_for('static', filename='prismlab-mark.svg') }}" alt=""><div class="brand-copy"><b>PrismLab</b><small>DIGITAL IMAGE STUDIO</small></div></div>
+    <nav class="sidebar-scroll" id="sidebarScroll" aria-label="Desktop module navigation">
+      <div class="nav-label">WORKSPACE</div>
+      <button class="nav-item active" data-section="workspace"><span>▦</span> Overview</button>
+      <div class="nav-label">DIP MODULES</div>
+      <button class="nav-item" data-section="color"><span>◉</span> Color Space Lab</button>
+      <button class="nav-item" data-section="pixel"><span>▧</span> Pixel & Quantization</button>
+      <button class="nav-item" data-section="noise"><span>⌁</span> Noise & Filtering</button>
+      <button class="nav-item" data-section="enhance"><span>✧</span> Image Enhancement</button>
+      <button class="nav-item" data-section="histogram"><span>▥</span> Histogram Lab</button>
+      <button class="nav-item" data-section="transform"><span>↗</span> Transform Studio</button>
+      <div class="nav-label">ADVANCED LABS</div>
+      <button class="nav-item" data-section="spatial"><span>▦</span> Spatial Filtering</button>
+      <button class="nav-item" data-section="edges"><span>⌁</span> Edge Detection</button>
+      <button class="nav-item" data-section="segmentation"><span>◫</span> Segmentation</button>
+      <button class="nav-item" data-section="morphology"><span>⬡</span> Morphology Lab</button>
+      <button class="nav-item" data-section="frequency"><span>∿</span> Frequency & Compression</button>
+      <button class="nav-item" data-section="features"><span>✣</span> Feature Extraction</button>
+    </nav>
+    <div class="sidebar-bottom"><div class="status-dot"></div><span>Local processing enabled</span><small>V1.0 · DIP LAB</small></div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div class="mobile-brand"><img class="brand-symbol" src="{{ url_for('static', filename='prismlab-mark.svg') }}" alt=""><b>PrismLab</b></div><div class="crumb">Workspace <span>/</span> <b id="crumbName">Overview</b></div><div class="top-actions"><span class="privacy"><i></i> Local &amp; private</span><button class="export-btn" id="downloadBtn"><span class="export-icon">↓</span><span>Export PNG</span></button></div></header>
+    <nav class="mobile-nav" id="mobileNav" aria-label="Module navigation"></nav>
+    <section class="welcome" id="welcome"><div class="welcome-copy"><div class="eyebrow"><span class="eyebrow-dot"></span> DIGITAL IMAGE PROCESSING · CREATIVE WORKSPACE</div><h1>Make every pixel <em>count.</em></h1><p>A practical image processing studio inspired by your DIP laboratory modules.</p><div class="welcome-meta"><span><i></i> 13 processing modules</span><span><i></i> Local image processing</span></div></div><div class="welcome-chip"><span>DIP LAB</span></div></section>
+    <section class="editor-grid">
+      <div class="canvas-column">
+        <div class="section-heading"><div><div class="section-kicker">YOUR CREATIVE AREA</div><h2>Image workspace</h2><p>Upload an image, apply a technique and inspect the result.</p></div><div class="workspace-heading-actions"><span class="canvas-mode"><i></i> 8-BIT RGB</span><label class="upload-btn" for="fileInput"><span>＋</span> Upload image</label><input id="fileInput" type="file" accept="image/*" hidden></div></div>
+        <div class="canvas-card">
+          <div class="canvas-toolbar"><div class="canvas-status"><span class="live-dot"></span><span id="canvasState">WAITING FOR IMAGE</span></div><div class="toolbar-right"><button id="resetBtn"><span>↺</span> Reset</button><button id="fitBtn"><span>⌗</span> Fit view</button></div></div>
+          <div class="image-stage" id="imageStage"><div class="empty-state"><div class="upload-icon">↑</div><h3>Your canvas is ready</h3><p>Drop an image here or upload from your device.</p><label for="fileInput" class="choose-btn">Choose an image</label><small>JPG · PNG · WEBP · Maximum 20 MB</small></div><img id="resultImage" alt="Processed preview" hidden></div>
+          <div class="canvas-footer"><span id="imageName">No image selected</span><span id="imageDimensions">—</span></div>
+        </div>
+        <div class="compare-card"><div class="compare-title"><div><div class="section-kicker">IMAGE COMPARISON</div><h3>Processing preview</h3><p>Compare your source and latest result.</p></div><span class="preview-tag"><i></i> LIVE PREVIEW</span></div><div class="compare-images"><div><small>ORIGINAL</small><img id="originalThumb" alt="Original preview"></div><div><small>PROCESSED</small><img id="processedThumb" alt="Processed preview"></div></div></div>
+        <section class="history-card" aria-labelledby="historyTitle">
+          <div class="history-head"><div><h3 id="historyTitle">Processing history</h3><p>Undo, redo or restore an earlier editing state.</p></div><span class="history-position" id="historyPosition">NO IMAGE</span></div>
+          <div class="history-actions">
+            <button type="button" class="history-action" id="undoBtn" disabled aria-label="Undo last operation">↶ <b>Undo</b><kbd>Ctrl Z</kbd></button>
+            <button type="button" class="history-action" id="redoBtn" disabled aria-label="Redo operation">↷ <b>Redo</b><kbd>Ctrl Y</kbd></button>
+          </div>
+          <div class="history-list" id="historyList" aria-live="polite"><div class="history-empty">Your image edits will appear here.</div></div>
+          <small class="history-footnote">Original image is always kept. Up to 8 recent processing steps are retained in this session.</small>
+        </section>
+      </div>
+      <aside class="tools-column">
+        <div class="tool-card"><div class="tool-card-head"><div><div class="eyebrow"><span class="eyebrow-dot"></span> SELECTED MODULE</div><h2 id="moduleTitle">Quick actions</h2></div><span class="module-icon">✦</span></div><p class="tool-description" id="moduleDescription">Choose a module to explore image processing techniques.</p>
+          <div id="controls" class="controls">
+            <div class="quick-grid">
+              <button class="quick-action" data-op="grayscale"><b>◐</b><span>Grayscale</span></button>
+              <button class="quick-action" data-op="negative"><b>◑</b><span>Negative</span></button>
+              <button class="quick-action" data-op="hist_eq"><b>▥</b><span>Equalize</span></button>
+              <button class="quick-action" data-op="edge"><b>⌁</b><span>Edge map</span></button>
+            </div>
+          </div>
+          <div class="tool-actions"><button class="secondary-btn" id="resetControls">Reset settings</button><button class="apply-btn" id="applyBtn">Apply operation <span>→</span></button></div>
+        </div>
+        <div class="stats-card"><div class="stats-head"><div><div class="section-kicker">ANALYSIS</div><h3>Image insights</h3></div><span>PIXEL DATA</span></div><div class="stats-grid"><div><small>WIDTH</small><b id="statWidth">—</b><small>pixels</small></div><div><small>HEIGHT</small><b id="statHeight">—</b><small>pixels</small></div><div><small>MEAN</small><b id="statMean">—</b><small>intensity</small></div><div><small>STD DEV</small><b id="statStd">—</b><small>intensity</small></div></div><div class="hist-mini"><div class="stats-head"><div><div class="section-kicker">GRAYSCALE</div><h3>Intensity distribution</h3></div><span>32 BINS</span></div><div class="hist-bars" id="histBars" role="img" aria-label="No histogram data available"></div><div class="hist-axis"><span>0</span><span>Pixel intensity</span><span>255</span></div><small class="hist-meta" id="histPixelCount">Waiting for image data</small></div><div class="rgb-histograms"><div class="stats-head"><div><div class="section-kicker">COLOR CHANNELS</div><h3>RGB distribution</h3></div><span>32 BINS EACH</span></div><div class="channel-histogram"><div class="channel-label"><i class="channel-swatch red"></i><b>RED</b></div><div class="hist-bars rgb-bars channel-red" id="redHistBars" role="img" aria-label="Red channel histogram unavailable"></div></div><div class="channel-histogram"><div class="channel-label"><i class="channel-swatch green"></i><b>GREEN</b></div><div class="hist-bars rgb-bars channel-green" id="greenHistBars" role="img" aria-label="Green channel histogram unavailable"></div></div><div class="channel-histogram"><div class="channel-label"><i class="channel-swatch blue"></i><b>BLUE</b></div><div class="hist-bars rgb-bars channel-blue" id="blueHistBars" role="img" aria-label="Blue channel histogram unavailable"></div></div><div class="hist-axis"><span>0</span><span>Channel intensity</span><span>255</span></div><small class="hist-meta" id="rgbHistMeta">Waiting for RGB channel data</small></div></div>
+        <div class="tip-card"><span class="tip-icon">✧</span><div><b>Lab note</b><p>Image processing operations are performed locally by this application server. Export your result whenever you're ready.</p></div></div>
+      </aside>
+    </section>
+    <footer><b>PRISMLAB</b> <span>·</span> BUILT FOR DIGITAL IMAGE PROCESSING LEARNING <span class="footer-version">VERSION 1.0.0</span></footer>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="{{ url_for('static', filename='app.js') }}?v=10"></script>
+</body></html>
