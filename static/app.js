@@ -316,6 +316,7 @@ $("fileInput").addEventListener("change",e=>{
 });
 async function apply(){
  if(!sourceData||!resultData)return toast("Upload an image first.");
+ if(!navigator.onLine)return toast("Connect to the internet to process images. Your workspace can still open offline.");
  if(isProcessing)return;
  const imageAtStart=resultData; // Apply each operation to the current result so edits can be stacked.
  const sessionAtStart=imageSession;
@@ -346,7 +347,7 @@ async function apply(){
   if(requestVersion===insightsVersion)updateStats(data.stats,data.histogram,data.channel_histograms);
   toast("Operation applied successfully. Added to history.");
  }catch(e){toast(e.message||"Processing failed.");}
- finally{isProcessing=false;$("applyBtn").disabled=false;$("applyBtn").innerHTML='Apply operation <span>→</span>';renderHistory();}
+ finally{isProcessing=false;$("applyBtn").disabled=!navigator.onLine;$("applyBtn").innerHTML='Apply operation <span>→</span>';renderHistory();}
 }
 function setStatsLoading(width=null,height=null){
  $("statWidth").textContent=width??"—";
@@ -401,7 +402,7 @@ async function analyzeImage(imageData){
   updateStats(data.stats,data.histogram,data.channel_histograms);updateCanvasDimensions(data.stats);
  }catch(error){
   if(requestVersion===insightsVersion){
-   $("histPixelCount").textContent="Image analysis unavailable";
+   $("histPixelCount").textContent=navigator.onLine?"Image analysis unavailable":"Connect to the internet to analyze this image";
    toast(error.message||"Could not analyze the image.");
   }
  }
@@ -423,3 +424,77 @@ $("downloadBtn").addEventListener("click",()=>{if(!resultData)return toast("Uplo
 $("fitBtn").addEventListener("click",()=>{const image=$("resultImage");image.style.objectFit="contain";image.style.objectPosition="center";toast("Image fitted to canvas.")});
 $("imageStage").addEventListener("dragover",e=>{e.preventDefault()});$("imageStage").addEventListener("drop",e=>{e.preventDefault();let f=e.dataTransfer.files[0];if(f){let dt=new DataTransfer();dt.items.add(f);$("fileInput").files=dt.files;$("fileInput").dispatchEvent(new Event("change"))}});
 renderModule("workspace");
+
+// PWA installation and offline awareness.
+let deferredInstallPrompt = null;
+const installButton = $("installBtn");
+const networkNotice = $("networkNotice");
+
+function isPrismLabStandalone() {
+  return window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: fullscreen)").matches ||
+    navigator.standalone === true;
+}
+
+function updateNetworkStatus() {
+  const offline = !navigator.onLine;
+  if (networkNotice) networkNotice.hidden = !offline;
+  const applyButton = $("applyBtn");
+  if (applyButton && !isProcessing) {
+    applyButton.disabled = offline;
+    applyButton.title = offline ? "Connect to the internet to process images." : "";
+  }
+}
+
+function updateInstallVisibility() {
+  if (!installButton) return;
+  installButton.hidden = isPrismLabStandalone();
+  installButton.classList.toggle("install-ready", Boolean(deferredInstallPrompt));
+}
+
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  updateInstallVisibility();
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  updateInstallVisibility();
+  toast("PrismLab installed successfully.");
+});
+
+if (installButton) {
+  installButton.addEventListener("click", async () => {
+    if (isPrismLabStandalone()) return;
+    if (!deferredInstallPrompt) {
+      toast("In Chrome, open ⋮ and choose Install app or Add to Home screen.");
+      return;
+    }
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    updateInstallVisibility();
+    if (choice?.outcome === "accepted") toast("PrismLab installation started.");
+  });
+}
+
+window.addEventListener("online", () => {
+  updateNetworkStatus();
+  toast("You're back online. PrismLab is ready to process images.");
+});
+window.addEventListener("offline", () => {
+  updateNetworkStatus();
+  toast("You're offline. Image processing needs an internet connection.");
+});
+
+updateNetworkStatus();
+updateInstallVisibility();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/service-worker.js", { scope: "/" })
+      .catch(error => console.warn("PrismLab service worker registration failed:", error));
+  });
+}
+
