@@ -87,6 +87,21 @@ function pushHistoryStep(image,op,params,insights){
  historyIndex=editHistory.length-1;
  renderHistory();
 }
+// Keep comparison previews clean before an image exists or if a preview fails to load.
+function setComparisonPreview(imageId, emptyId, source) {
+ const image=$(imageId);
+ const empty=$(emptyId);
+ if(!image || !empty)return;
+ image.hidden=true;
+ empty.hidden=false;
+ image.onload=()=>{image.hidden=false;empty.hidden=true;};
+ image.onerror=()=>{image.hidden=true;empty.hidden=false;};
+ if(!source){image.removeAttribute("src");return;}
+ image.src=source;
+ // Handle cached/already-decoded sources where the load event may have fired immediately.
+ if(image.complete && image.naturalWidth>0){image.hidden=false;empty.hidden=true;}
+}
+
 function restoreHistory(index,showMessage=false){
  if(isProcessing||index<0||index>=editHistory.length)return;
  const entry=editHistory[index];
@@ -94,7 +109,7 @@ function restoreHistory(index,showMessage=false){
  $("imageStage").classList.add("has-image");
  $("imageStage").querySelector(".empty-state").hidden=true;
  $("resultImage").hidden=false;$("resultImage").src=resultData;
- $("processedThumb").src=resultData;
+ setComparisonPreview("processedThumb","processedThumbEmpty",resultData);
  $("canvasState").textContent=index===0?"SOURCE RESTORED":"HISTORY RESTORED";
  if(entry.insights){updateStats(entry.insights.stats,entry.insights.histogram,entry.insights.channel_histograms);updateCanvasDimensions(entry.insights.stats);}
  else analyzeImage(resultData);
@@ -303,7 +318,7 @@ $("fileInput").addEventListener("change",e=>{
   $("imageStage").classList.add("has-image");
   $("imageStage").querySelector(".empty-state").hidden=true;
   $("resultImage").src=resultData;$("resultImage").hidden=false;
-  $("originalThumb").src=sourceData;$("processedThumb").src=resultData;
+  setComparisonPreview("originalThumb","originalThumbEmpty",sourceData);setComparisonPreview("processedThumb","processedThumbEmpty",resultData);
   $("imageName").textContent=f.name;$("canvasState").textContent="IMAGE LOADED";
   const im=new Image();
   im.onload=()=>{if(sourceData===reader.result){$("imageDimensions").textContent=im.naturalWidth+" × "+im.naturalHeight;}};
@@ -339,7 +354,7 @@ async function apply(){
   // Ignore a response if the user uploaded another image or changed history while it was running.
   if(sessionAtStart!==imageSession||revisionAtStart!==stateRevision||imageAtStart!==resultData)return;
   resultData=data.image;stateRevision++;
-  $("resultImage").src=resultData;$("processedThumb").src=resultData;
+  $("resultImage").src=resultData;setComparisonPreview("processedThumb","processedThumbEmpty",resultData);
   $("canvasState").textContent="PROCESSING COMPLETE";
   updateCanvasDimensions(data.stats);
   const insights={stats:data.stats,histogram:data.histogram,channel_histograms:data.channel_histograms};
