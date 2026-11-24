@@ -13,7 +13,7 @@
 <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=11.1">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=11.2">
 </head>
 <body>
 <div class="app-shell">
@@ -93,6 +93,7 @@
             </div>
           </div>
           <div class="tool-actions"><button class="secondary-btn" id="resetControls">Reset settings</button><button class="apply-btn" id="applyBtn">Apply operation <span>→</span></button></div>
+          <p class="preview-status" id="previewStatus" data-state="idle" role="status" aria-live="polite">Adjust a setting or select an operation to preview it. Apply saves the full-resolution result.</p>
         </div>
         <div class="stats-card"><div class="stats-head"><div><div class="section-kicker">ANALYSIS</div><h3>Image insights</h3></div><span>PIXEL DATA</span></div><div class="stats-grid"><div><small>WIDTH</small><b id="statWidth">—</b><small>pixels</small></div><div><small>HEIGHT</small><b id="statHeight">—</b><small>pixels</small></div><div><small>MEAN</small><b id="statMean">—</b><small>intensity</small></div><div><small>STD DEV</small><b id="statStd">—</b><small>intensity</small></div></div><div class="hist-mini"><div class="stats-head"><div><div class="section-kicker">GRAYSCALE</div><h3>Intensity distribution</h3></div><span>32 BINS</span></div><div class="hist-bars" id="histBars" role="img" aria-label="No histogram data available"></div><div class="hist-axis"><span>0</span><span>Pixel intensity</span><span>255</span></div><small class="hist-meta" id="histPixelCount">Waiting for image data</small></div><div class="rgb-histograms"><div class="stats-head"><div><div class="section-kicker">COLOR CHANNELS</div><h3>RGB distribution</h3></div><span>32 BINS EACH</span></div><div class="channel-histogram"><div class="channel-label"><i class="channel-swatch red"></i><b>RED</b></div><div class="hist-bars rgb-bars channel-red" id="redHistBars" role="img" aria-label="Red channel histogram unavailable"></div></div><div class="channel-histogram"><div class="channel-label"><i class="channel-swatch green"></i><b>GREEN</b></div><div class="hist-bars rgb-bars channel-green" id="greenHistBars" role="img" aria-label="Green channel histogram unavailable"></div></div><div class="channel-histogram"><div class="channel-label"><i class="channel-swatch blue"></i><b>BLUE</b></div><div class="hist-bars rgb-bars channel-blue" id="blueHistBars" role="img" aria-label="Blue channel histogram unavailable"></div></div><div class="hist-axis"><span>0</span><span>Channel intensity</span><span>255</span></div><small class="hist-meta" id="rgbHistMeta">Waiting for RGB channel data</small></div></div>
         <div class="tip-card"><span class="tip-icon">✧</span><div><b>Lab note</b><p>Image processing operations are performed locally by this application server. Export your result whenever you're ready.</p></div></div>
@@ -102,5 +103,5 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<script src="{{ url_for('static', filename='app.js') }}?v=11.1"></script>
+<script src="{{ url_for('static', filename='app.js') }}?v=11.2"></script>
 </body></html>
