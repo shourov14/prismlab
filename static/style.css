@@ -609,3 +609,11 @@ footer b{color:#94a4b7;font-weight:700}
   .install-btn>span:last-child{display:none}
 }
 
+
+
+/* Live operation preview status */
+.preview-status{margin:9px 2px 0;color:#8290a1;font-size:9px;line-height:1.5;min-height:14px;letter-spacing:.1px}
+.preview-status[data-state="pending"],.preview-status[data-state="busy"]{color:#c7d89b}
+.preview-status[data-state="ready"]{color:#a9df83}
+.preview-status[data-state="success"]{color:#a9df83}
+.preview-status[data-state="error"],.preview-status[data-state="offline"]{color:#e5b17d}

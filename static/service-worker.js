@@ -3,11 +3,11 @@
  * Image analysis and processing remain online Flask API requests and are never cached.
  */
 const CACHE_PREFIX = "prismlab-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v11-1`;
+const CACHE_NAME = `${CACHE_PREFIX}v11-2`;
 const APP_SHELL = [
   "/",
-  "/static/style.css?v=11.1",
-  "/static/app.js?v=11.1",
+  "/static/style.css?v=11.2",
+  "/static/app.js?v=11.2",
   "/static/prismlab-mark.svg",
   "/static/manifest.webmanifest",
   "/static/icons/icon-192.png",

@@ -1,5 +1,8 @@
 let sourceData=null, resultData=null, referenceData=null, referenceName=null, currentSection="workspace", currentOp="original", insightsVersion=0;
 let editHistory=[], historyIndex=-1, imageSession=0, stateRevision=0, isProcessing=false;
+let livePreviewTimer=null, livePreviewRequestId=0, livePreviewAbortController=null, livePreviewData=null, previewRequestedDuringProcessing=false;
+const LIVE_PREVIEW_DEBOUNCE_MS=450;
+const LIVE_PREVIEW_MAX_DIMENSION=1024;
 const MAX_HISTORY_ENTRIES=9; // Original image plus the 8 most recent processing steps.
 const $=id=>document.getElementById(id);
 const modules={
@@ -18,6 +21,147 @@ const modules={
  features:{title:"Feature Extraction",desc:"Visualize local image features, corners and object contours.",items:[["harris","Harris corner detector"],["orb","ORB keypoints"],["contours","Contour detection"]]}
 };
 function toast(s){$("toast").textContent=s;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2200)}
+function setPreviewStatus(message, state="idle"){
+ const status=$("previewStatus");
+ if(!status)return;
+ status.textContent=message;
+ status.dataset.state=state;
+}
+function showCanvasImage(imageData,stateLabel="CURRENT RESULT"){
+ if(!imageData)return;
+ $("imageStage").classList.add("has-image");
+ $("imageStage").querySelector(".empty-state").hidden=true;
+ $("resultImage").hidden=false;
+ $("resultImage").src=imageData;
+ setComparisonPreview("processedThumb","processedThumbEmpty",imageData);
+ $("canvasState").textContent=stateLabel;
+}
+function cancelLivePreview(restoreCommitted=true, message="Adjust a control to see a live preview."){
+ if(livePreviewTimer){clearTimeout(livePreviewTimer);livePreviewTimer=null;}
+ livePreviewRequestId++;
+ if(livePreviewAbortController){livePreviewAbortController.abort();livePreviewAbortController=null;}
+ livePreviewData=null;
+ previewRequestedDuringProcessing=false;
+ if(restoreCommitted&&resultData)showCanvasImage(resultData,"CURRENT RESULT");
+ setPreviewStatus(message,"idle");
+}
+function isCurrentPreview(requestId,baseImage,baseRevision,session,operation){
+ return requestId===livePreviewRequestId && baseImage===resultData &&
+  baseRevision===stateRevision && session===imageSession && operation===currentOp && !isProcessing;
+}
+function collectOperationParams(operation=currentOp){
+ const controls=$("controls");
+ const activeRow=[...controls.querySelectorAll(".control-row")].find(row=>row.dataset.op===operation);
+ const params={};
+ const valueInput=activeRow?.querySelector('[data-param="value"]');
+ if(valueInput && Number.isFinite(Number(valueInput.value)))params.value=Number(valueInput.value);
+ if(operation==="interpolate")params.method=activeRow?.querySelector("#interpolationMethod")?.value||"nearest";
+ if(operation==="resize")params={width:Number(activeRow?.querySelector("#resizeW")?.value),height:Number(activeRow?.querySelector("#resizeH")?.value)};
+ if(operation==="crop")params={x:Number(activeRow?.querySelector("#cropX")?.value),y:Number(activeRow?.querySelector("#cropY")?.value),width:Number(activeRow?.querySelector("#cropW")?.value),height:Number(activeRow?.querySelector("#cropH")?.value)};
+ return {params,activeRow};
+}
+function makePreviewImage(imageData,maxDimension=LIVE_PREVIEW_MAX_DIMENSION){
+ return new Promise((resolve,reject)=>{
+  const image=new Image();
+  image.onload=()=>{
+   const originalWidth=image.naturalWidth, originalHeight=image.naturalHeight;
+   if(!originalWidth||!originalHeight){reject(new Error("Image dimensions could not be read."));return;}
+   const scale=Math.min(1,maxDimension/Math.max(originalWidth,originalHeight));
+   if(scale>=1){resolve({image:imageData,scaleX:1,scaleY:1});return;}
+   const width=Math.max(1,Math.round(originalWidth*scale));
+   const height=Math.max(1,Math.round(originalHeight*scale));
+   const canvas=document.createElement("canvas");
+   canvas.width=width;canvas.height=height;
+   const context=canvas.getContext("2d",{alpha:false});
+   if(!context){reject(new Error("Preview canvas is unavailable."));return;}
+   context.drawImage(image,0,0,width,height);
+   try{
+    resolve({image:canvas.toDataURL("image/jpeg",0.88),scaleX:width/originalWidth,scaleY:height/originalHeight});
+   }catch(error){reject(error);}
+  };
+  image.onerror=()=>reject(new Error("Image could not be prepared for live preview."));
+  image.src=imageData;
+ });
+}
+function scalePreviewParams(operation,params,scaleX,scaleY){
+ const adjusted={...params};
+ if(operation==="resize"){
+  const requestedWidth=Math.max(1,Number(params.width||1));
+  const requestedHeight=Math.max(1,Number(params.height||1));
+  const outputScale=Math.min(1,LIVE_PREVIEW_MAX_DIMENSION/Math.max(requestedWidth,requestedHeight));
+  adjusted.width=Math.max(1,Math.round(requestedWidth*outputScale));
+  adjusted.height=Math.max(1,Math.round(requestedHeight*outputScale));
+ }
+ if(operation==="crop"){
+  adjusted.x=Math.max(0,Math.round(Number(params.x||0)*scaleX));
+  adjusted.y=Math.max(0,Math.round(Number(params.y||0)*scaleY));
+  adjusted.width=Math.max(1,Math.round(Number(params.width||1)*scaleX));
+  adjusted.height=Math.max(1,Math.round(Number(params.height||1)*scaleY));
+ }
+ return adjusted;
+}
+function scheduleLivePreview(){
+ if(livePreviewTimer){clearTimeout(livePreviewTimer);livePreviewTimer=null;}
+ livePreviewRequestId++;
+ if(livePreviewAbortController){livePreviewAbortController.abort();livePreviewAbortController=null;}
+ livePreviewData=null;
+ if(!resultData){setPreviewStatus("Upload an image to enable live previews.","idle");return;}
+ if(!navigator.onLine){showCanvasImage(resultData,"CURRENT RESULT");setPreviewStatus("Connect to the internet to generate a live preview.","offline");return;}
+ if(isProcessing){previewRequestedDuringProcessing=true;setPreviewStatus("Full-resolution processing is in progress…","busy");return;}
+ if(currentOp==="hist_match"&&!referenceData){showCanvasImage(resultData,"CURRENT RESULT");setPreviewStatus("Upload a reference image to preview histogram matching.","idle");return;}
+ const {params}=collectOperationParams(currentOp);
+ if(currentOp==="crop" && (!Number.isFinite(params.x)||!Number.isFinite(params.y)||!Number.isFinite(params.width)||!Number.isFinite(params.height))){
+  showCanvasImage(resultData,"CURRENT RESULT");setPreviewStatus("Enter valid crop coordinates to preview this operation.","idle");return;
+ }
+ if(currentOp==="resize" && (!Number.isFinite(params.width)||!Number.isFinite(params.height))){
+  showCanvasImage(resultData,"CURRENT RESULT");setPreviewStatus("Enter valid width and height to preview resizing.","idle");return;
+ }
+ const context={requestId:livePreviewRequestId,baseImage:resultData,baseRevision:stateRevision,session:imageSession,operation:currentOp,params};
+ setPreviewStatus("Adjusting… preview will update when you pause.","pending");
+ livePreviewTimer=setTimeout(()=>{livePreviewTimer=null;runLivePreview(context);},LIVE_PREVIEW_DEBOUNCE_MS);
+}
+async function runLivePreview(context){
+ const {requestId,baseImage,baseRevision,session,operation,params}=context;
+ if(!isCurrentPreview(requestId,baseImage,baseRevision,session,operation))return;
+ const controller=new AbortController();
+ livePreviewAbortController=controller;
+ setPreviewStatus("Preparing reduced-resolution preview…","busy");
+ try{
+  const previewDimension=operation==="interpolate"
+   ? Math.max(128,Math.floor(LIVE_PREVIEW_MAX_DIMENSION/Math.max(1,Number(params.value||2))))
+   : LIVE_PREVIEW_MAX_DIMENSION;
+  const previewSource=await makePreviewImage(baseImage,previewDimension);
+  if(!isCurrentPreview(requestId,baseImage,baseRevision,session,operation))return;
+  const previewParams=scalePreviewParams(operation,params,previewSource.scaleX,previewSource.scaleY);
+  let previewReference=null;
+  if(operation==="hist_match"&&referenceData){
+   const referencePreview=await makePreviewImage(referenceData);
+   previewReference=referencePreview.image;
+  }
+  if(!isCurrentPreview(requestId,baseImage,baseRevision,session,operation))return;
+  setPreviewStatus("Rendering live preview…","busy");
+  const response=await fetch("/process",{
+   method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,
+   body:JSON.stringify({image:previewSource.image,operation,params:previewParams,referenceImage:previewReference})
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Live preview failed.");
+  if(!isCurrentPreview(requestId,baseImage,baseRevision,session,operation))return;
+  if(!data.image)throw new Error("Preview response did not contain an image.");
+  livePreviewData=data.image;
+  showCanvasImage(livePreviewData,"LIVE PREVIEW · NOT APPLIED");
+  setPreviewStatus("Live preview is reduced for speed. Apply to save the full-resolution result.","ready");
+ }catch(error){
+  if(error.name==="AbortError")return;
+  if(isCurrentPreview(requestId,baseImage,baseRevision,session,operation)){
+   showCanvasImage(baseImage,"CURRENT RESULT");
+   setPreviewStatus("Live preview unavailable. Apply to process at full resolution.","error");
+   console.warn("PrismLab live preview failed:",error);
+  }
+ }finally{
+  if(requestId===livePreviewRequestId)livePreviewAbortController=null;
+ }
+}
 
 const OPERATION_LABELS={
  original:"Original image", grayscale:"Grayscale", hsv:"HSV preview", lab:"LAB preview", ycrcb:"YCrCb preview",
@@ -104,6 +248,7 @@ function setComparisonPreview(imageId, emptyId, source) {
 
 function restoreHistory(index,showMessage=false){
  if(isProcessing||index<0||index>=editHistory.length)return;
+ cancelLivePreview(false,"Committed history state restored. Adjust a control to preview another edit.");
  const entry=editHistory[index];
  historyIndex=index;resultData=entry.image;stateRevision++;
  $("imageStage").classList.add("has-image");
@@ -149,6 +294,7 @@ function createOptionButton(op,label,description=""){
 }
 
 function renderModule(section){
+ cancelLivePreview(true,"Select an operation or adjust a control to preview it.");
  currentSection=section;
  const m=modules[section];
  $("crumbName").textContent=m.title;
@@ -226,18 +372,22 @@ function renderModule(section){
  // Operation cards activate on click. Input rows activate when their
  // slider, select or dimension field is used.
  c.querySelectorAll(".module-option[data-op]").forEach(button=>{
-  button.addEventListener("click",()=>setActiveOperation(button.dataset.op,button.closest(".control-row")));
+  button.addEventListener("click",()=>{setActiveOperation(button.dataset.op,button.closest(".control-row"));scheduleLivePreview();});
  });
  c.querySelectorAll(".control-row input, .control-row select").forEach(input=>{
   const activate=()=>setActiveOperation(input.closest(".control-row").dataset.op,input.closest(".control-row"));
   input.addEventListener("focus",activate);
-  input.addEventListener("change",activate);
   if(input.type==="range"){
    input.addEventListener("input",()=>{
     const valueLabel=input.parentElement.querySelector(".range-value");
     if(valueLabel)valueLabel.textContent=input.value;
     activate();
+    scheduleLivePreview();
    });
+  }else if(input.type==="number"){
+   input.addEventListener("input",()=>{activate();scheduleLivePreview();});
+  }else if(input.tagName==="SELECT"){
+   input.addEventListener("change",()=>{activate();scheduleLivePreview();});
   }
  });
 
@@ -260,12 +410,14 @@ function renderModule(section){
     if(thumb)thumb.src=referenceData;
     if(name)name.textContent=referenceName;
     setActiveOperation("hist_match",referenceInput.closest(".control-row"));
+    scheduleLivePreview();
     toast("Reference image loaded.");
    };
    reader.readAsDataURL(file);
   });
   $("clearReference")?.addEventListener("click",()=>{
    referenceData=null; referenceName=null; referenceInput.value="";
+   cancelLivePreview(true,"Reference removed. Upload a reference image to preview matching.");
    const preview=$("referencePreview"); if(preview)preview.hidden=true;
    const thumb=$("referenceThumb"); if(thumb)thumb.removeAttribute("src");
    toast("Reference image removed.");
@@ -285,6 +437,7 @@ function wireQuick(){
    item.setAttribute("aria-pressed",String(selected));
   });
   currentOp=button.dataset.op;
+  scheduleLivePreview();
  }));
  if(buttons.length){
   buttons[0].classList.add("selected");
@@ -313,6 +466,7 @@ $("fileInput").addEventListener("change",e=>{
  const reader=new FileReader();
  reader.onerror=()=>toast("The image could not be read. Please try another file.");
  reader.onload=()=>{
+  cancelLivePreview(false,"Image loaded. Select an operation or adjust a control to preview it.");
   sourceData=reader.result;resultData=sourceData;imageSession++;stateRevision++;
   editHistory=[{image:sourceData,label:"Original image",operation:"original",params:{},createdAt:Date.now(),insights:null}];historyIndex=0;
   $("imageStage").classList.add("has-image");
@@ -325,6 +479,7 @@ $("fileInput").addEventListener("change",e=>{
   im.onerror=()=>toast("The selected image could not be decoded.");
   im.src=sourceData;
   renderHistory();analyzeImage(sourceData);
+  setPreviewStatus("Adjust a setting or select an operation to preview it. Apply saves the full-resolution result.","idle");
   toast("Image loaded successfully. History has been reset for this image.");
  };
  reader.readAsDataURL(f);
@@ -333,36 +488,37 @@ async function apply(){
  if(!sourceData||!resultData)return toast("Upload an image first.");
  if(!navigator.onLine)return toast("Connect to the internet to process images. Your workspace can still open offline.");
  if(isProcessing)return;
- const imageAtStart=resultData; // Apply each operation to the current result so edits can be stacked.
+ if(currentOp==="hist_match"&&!referenceData)return toast("Choose a reference image before applying histogram matching.");
+ const imageAtStart=resultData; // Apply always processes the committed image at full resolution.
  const sessionAtStart=imageSession;
  const revisionAtStart=stateRevision;
  const requestVersion=++insightsVersion;
- const controls=$("controls");
- const activeRow=[...controls.querySelectorAll(".control-row")].find(row=>row.dataset.op===currentOp);
- let params={};
- const valueInput=activeRow?.querySelector('[data-param="value"]');
- if(valueInput)params.value=Number(valueInput.value);
- if(currentOp==="interpolate")params.method=activeRow.querySelector("#interpolationMethod")?.value||"nearest";
- if(currentOp==="resize")params={width:Number(activeRow.querySelector("#resizeW").value),height:Number(activeRow.querySelector("#resizeH").value)};
- if(currentOp==="crop")params={x:Number(activeRow.querySelector("#cropX").value),y:Number(activeRow.querySelector("#cropY").value),width:Number(activeRow.querySelector("#cropW").value),height:Number(activeRow.querySelector("#cropH").value)};
- if(currentOp==="hist_match"&&!referenceData)return toast("Choose a reference image before applying histogram matching.");
+ const {params}=collectOperationParams(currentOp);
+ const operationAtStart=currentOp;
+ cancelLivePreview(false,"Applying this operation at full resolution…");
  isProcessing=true;$("applyBtn").disabled=true;$("applyBtn").textContent="Processing…";renderHistory();
  try{
-  const res=await fetch("/process",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image:imageAtStart,operation:currentOp,params,referenceImage:currentOp==="hist_match"?referenceData:null})});
+  const res=await fetch("/process",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({image:imageAtStart,operation:operationAtStart,params,referenceImage:operationAtStart==="hist_match"?referenceData:null})});
   const data=await res.json();
   if(!res.ok)throw Error(data.error||"Processing failed");
   // Ignore a response if the user uploaded another image or changed history while it was running.
   if(sessionAtStart!==imageSession||revisionAtStart!==stateRevision||imageAtStart!==resultData)return;
-  resultData=data.image;stateRevision++;
-  $("resultImage").src=resultData;setComparisonPreview("processedThumb","processedThumbEmpty",resultData);
-  $("canvasState").textContent="PROCESSING COMPLETE";
+  resultData=data.image;stateRevision++;livePreviewData=null;
+  showCanvasImage(resultData,"PROCESSING COMPLETE");
   updateCanvasDimensions(data.stats);
   const insights={stats:data.stats,histogram:data.histogram,channel_histograms:data.channel_histograms};
-  pushHistoryStep(resultData,currentOp,params,insights);
+  pushHistoryStep(resultData,operationAtStart,params,insights);
   if(requestVersion===insightsVersion)updateStats(data.stats,data.histogram,data.channel_histograms);
+  setPreviewStatus("Full-resolution result applied and saved to Processing History.","success");
   toast("Operation applied successfully. Added to history.");
- }catch(e){toast(e.message||"Processing failed.");}
- finally{isProcessing=false;$("applyBtn").disabled=!navigator.onLine;$("applyBtn").innerHTML='Apply operation <span>→</span>';renderHistory();}
+ }catch(e){
+  showCanvasImage(resultData,"CURRENT RESULT");
+  setPreviewStatus("Processing failed. Your previous result has been restored.","error");
+  toast(e.message||"Processing failed.");
+ }finally{
+  isProcessing=false;$("applyBtn").disabled=!navigator.onLine;$("applyBtn").innerHTML='Apply operation <span>→</span>';renderHistory();
+  if(previewRequestedDuringProcessing){previewRequestedDuringProcessing=false;scheduleLivePreview();}
+ }
 }
 function setStatsLoading(width=null,height=null){
  $("statWidth").textContent=width??"—";
@@ -434,8 +590,8 @@ document.addEventListener("keydown",event=>{
  if(key==="z"){event.preventDefault();if(event.shiftKey)redoHistory();else undoHistory();}
  else if(key==="y"){event.preventDefault();redoHistory();}
 });
-$("resetControls").addEventListener("click",()=>{renderModule(currentSection);toast("Module controls reset.")});
-$("downloadBtn").addEventListener("click",()=>{if(!resultData)return toast("Upload an image first.");let a=document.createElement("a");a.href=resultData;a.download="prismlab-result.png";a.click();});
+$("resetControls").addEventListener("click",()=>{cancelLivePreview(true,"Module settings reset. Select or adjust an operation to preview it.");renderModule(currentSection);toast("Module controls reset.")});
+$("downloadBtn").addEventListener("click",()=>{if(!resultData)return toast("Upload an image first.");if(livePreviewData)return toast("Apply the live preview first to export the full-resolution result.");let a=document.createElement("a");a.href=resultData;a.download="prismlab-result.png";a.click();});
 $("fitBtn").addEventListener("click",()=>{const image=$("resultImage");image.style.objectFit="contain";image.style.objectPosition="center";toast("Image fitted to canvas.")});
 $("imageStage").addEventListener("dragover",e=>{e.preventDefault()});$("imageStage").addEventListener("drop",e=>{e.preventDefault();let f=e.dataTransfer.files[0];if(f){let dt=new DataTransfer();dt.items.add(f);$("fileInput").files=dt.files;$("fileInput").dispatchEvent(new Event("change"))}});
 renderModule("workspace");
