@@ -1,165 +1,215 @@
-# PrismLab V10 — Digital Image Processing Studio
+<div align="center">
+  <img src="brand-assets/PrismLab_Full_Logo.png" alt="PrismLab logo" width="400" />
+  <h1>PrismLab v1.0</h1>
+  <p><strong>Digital Image Processing Studio</strong></p>
+  <p>A practical web workspace for exploring, applying, and understanding digital image processing techniques.</p>
+  <p><a href="https://prismlab.nullproduction.site">Open PrismLab</a></p>
+</div>
 
-A responsive Flask + OpenCV web application based on the concepts in DIP-Lab1 and DIP-Lab2.
+---
 
-## Included modules
-- Image upload, preview, original/result comparison and PNG export
-- Color space previews: Grayscale, HSV, LAB, YCrCb
-- Pixel operations: sampling, quantization, binary thresholding
-- Noise and filtering: Gaussian noise, Gaussian blur, median filtering
-- Enhancement: brightness, contrast, gamma, negative, histogram equalization, CLAHE
-- Transformations: rotate, horizontal/vertical flip, resize, crop
-- Image insights: dimensions, mean intensity, standard deviation and histogram
-- Responsive mobile module navigation
-- V4 independently scrollable desktop sidebar so all Advanced Labs are reachable at normal zoom
-- Visible selected/active styling for module operation choices and parameter controls
-- Correct parameter-to-operation mapping when applying sliders and transform settings
-- Improved canvas state: upload prompt is replaced by a fitted image after loading
-- Better image sizing, touch targets and mobile spacing
+## Overview
 
-## Run locally (Windows)
-1. Install Python 3.10–3.12.
-2. Extract the ZIP and open the folder in VS Code.
-3. Open Terminal and run:
+**PrismLab** is a web-based Digital Image Processing (DIP) application developed with Python, Flask, OpenCV, NumPy, HTML, CSS, and JavaScript. It brings common DIP laboratory techniques into one interactive workspace. Users can upload an image, choose an operation, inspect the processed result, analyze image statistics and histograms, and export the output.
 
-```bash
+PrismLab is designed for learning, laboratory demonstrations, and hands-on experimentation with image-processing concepts.
+
+## Main features
+
+- Image upload from desktop and mobile browsers (JPG, PNG, and WEBP; up to 20 MB per image).
+- Main canvas with original and processed image previews.
+- Thirteen navigation areas: one Overview workspace and twelve dedicated DIP labs.
+- Adjustable processing controls for supported operations.
+- Automatic image statistics and grayscale/RGB histogram analysis.
+- Histogram matching using a separately uploaded reference image.
+- Undo, Redo, and selectable processing history.
+- PNG export of the latest processed result.
+- Responsive desktop and mobile interface.
+- Installable Progressive Web App (PWA) support in compatible browsers.
+
+## The 13 navigation areas
+
+| # | Area | Main techniques |
+|---:|---|---|
+| 1 | **Overview / Quick Actions** | Grayscale, Negative, Histogram Equalization, and Canny Edge Map. |
+| 2 | **Color Space Lab** | Grayscale, HSV, LAB, and YCrCb conversion and previews. |
+| 3 | **Pixel & Quantization** | Spatial sampling, quantization, and binary thresholding. |
+| 4 | **Noise & Filtering** | Gaussian noise, Gaussian blur, and median filtering. |
+| 5 | **Image Enhancement** | Brightness, contrast, gamma correction, negative, histogram equalization, and CLAHE. |
+| 6 | **Histogram Lab** | Histogram equalization, CLAHE, negative, histogram analysis, and histogram matching. |
+| 7 | **Transform Studio** | Rotation, horizontal/vertical flip, resize, crop, and interpolation. |
+| 8 | **Spatial Filtering** | Mean, Gaussian, median, and bilateral filters. |
+| 9 | **Edge Detection** | Sobel, Prewitt, Roberts, and Canny. |
+| 10 | **Image Segmentation** | Global thresholding, adaptive Gaussian thresholding, Otsu thresholding, K-Means, and connected components. |
+| 11 | **Morphology Lab** | Erosion, dilation, opening, closing, and skeletonization. |
+| 12 | **Frequency & Compression** | FFT low-pass/high-pass filtering and JPEG quality demonstration. |
+| 13 | **Feature Extraction** | Harris corner detection, ORB keypoints, and contour detection. |
+
+### Selected algorithm details
+
+- **Adaptive Gaussian Thresholding:** Uses OpenCV's `cv2.ADAPTIVE_THRESH_GAUSSIAN_C` with binary thresholding. A local threshold is calculated from a Gaussian-weighted neighbourhood.
+- **Otsu Thresholding:** Automatically selects a global threshold based on the grayscale histogram.
+- **K-Means:** Groups RGB pixels into a selected number of color clusters (2–8).
+- **Histogram Matching:** Matches the source image's CIE LAB lightness (`L`) distribution to a reference image while retaining the source image's color-opponent channels.
+- **Frequency filtering:** Uses a 2D Fast Fourier Transform (FFT), applies a circular low-pass or high-pass mask, and transforms the result back to the spatial domain.
+- **JPEG compression:** Re-encodes an image at a selected JPEG quality to demonstrate lossy compression.
+
+## Image analysis
+
+PrismLab calculates and displays:
+
+- Image width, height, and total pixel count.
+- Mean grayscale intensity and standard deviation.
+- A 32-bin grayscale histogram.
+- Separate 32-bin Red, Green, and Blue histograms for color images.
+
+All histograms cover the 0–255 intensity range. Each bin represents an 8-value intensity interval. Mean and standard deviation are calculated from the grayscale image; RGB histograms describe each color channel separately.
+
+## Editing workflow and history
+
+1. Upload an image.
+2. Select a DIP area and choose an operation.
+3. Adjust the available parameters.
+4. Select **Apply operation** to process the current image.
+5. Inspect the canvas, original/result previews, statistics, and histograms.
+6. Continue editing, use Undo/Redo, restore a history entry, or export the result as PNG.
+
+Operations are applied to the current processed result, allowing edits to be stacked. The original upload is retained as the first history entry. The browser keeps the original image and up to eight recent processing steps in memory for the current page session. History is cleared when the page is reloaded or a different image is uploaded.
+
+Keyboard shortcuts: `Ctrl+Z` (Undo), `Ctrl+Y` or `Ctrl+Shift+Z` (Redo).
+
+## How it works
+
+PrismLab uses a frontend–backend architecture. JavaScript sends image data and operation parameters to Flask as JSON requests. Flask decodes the image with Pillow, converts it to a NumPy array, and uses OpenCV/NumPy to perform the selected operation. The backend returns the processed image as a PNG Base64 data URL, along with updated statistics and histograms.
+
+```mermaid
+flowchart TD
+    A[User uploads an image] --> B[HTML, CSS, and JavaScript]
+    B --> C[POST /analyze or POST /process]
+    C --> D[Flask backend]
+    D --> E[Pillow decodes the image]
+    E --> F[NumPy image array]
+    F --> G[OpenCV / NumPy processing]
+    G --> H[Image statistics and histograms]
+    H --> I[PNG encoded as Base64]
+    I --> J[JSON response to browser]
+    J --> K[Update canvas, previews, and Image Insights]
+    K --> L[Processing History and PNG export]
+```
+
+## Technology stack
+
+| Technology | Purpose |
+|---|---|
+| HTML5 and CSS3 | Interface structure, styling, and responsive layout. |
+| JavaScript | Image upload, controls, API requests, previews, and editing history. |
+| Python and Flask | Backend application and HTTP API. |
+| OpenCV | Image processing and computer-vision operations. |
+| NumPy | Pixel arrays and numerical calculations. |
+| Pillow | Image decoding, conversion, and encoding. |
+| Gunicorn | Production WSGI server. |
+| GitHub | Source-code hosting and version control. |
+| Render | Cloud hosting. |
+| Cloudflare and Namecheap | DNS management and domain registration. |
+
+## Project structure
+
+```text
+prismlab/
+├── app.py
+├── requirements.txt
+├── render.yaml
+├── .python-version
+├── README.md
+├── brand-assets/
+│   └── PrismLab_Full_Logo.png
+├── templates/
+│   └── index.html
+└── static/
+    ├── app.js
+    ├── style.css
+    ├── manifest.webmanifest
+    ├── prismlab-mark.svg
+    ├── service-worker.js
+    └── icons/
+        ├── icon-192.png
+        ├── icon-512.png
+        ├── maskable-512.png
+        └── apple-touch-icon.png
+```
+
+## Run locally
+
+### Requirements
+
+- Python 3.12.x (the repository specifies Python `3.12.11`).
+- A modern web browser.
+
+### Windows setup
+
+```powershell
+# Create and activate a virtual environment
 python -m venv .venv
-.venv\\Scripts\\activate
+.\.venv\Scripts\Activate.ps1
+
+# Install dependencies
 pip install -r requirements.txt
+
+# Start PrismLab
 python app.py
 ```
 
-4. Open `http://127.0.0.1:5000` in your browser.
+Open `http://127.0.0.1:5000` in your browser. If PowerShell blocks activation, use Command Prompt and run `.venv\Scripts\activate` instead.
 
-## Open on your phone
-Your phone and computer must be connected to the same Wi-Fi network.
-1. Run `ipconfig` in Windows Terminal and find your computer's IPv4 address.
-2. Keep the Flask app running.
-3. On your phone, open `http://YOUR-PC-IP:5000` (replace with the IPv4 address).
+### Access from a phone on the same Wi-Fi
 
-If Windows Firewall asks, allow Python on your private network.
+1. Keep the Flask application running on your computer.
+2. Run `ipconfig` in Windows and find the computer's local IPv4 address.
+3. Connect the phone and computer to the same Wi-Fi network.
+4. Open `http://YOUR-PC-IP:5000` on the phone.
+5. Allow Python through Windows Firewall on the private network if prompted.
 
-## Notes
-- The interface adapts automatically to desktop and mobile screen sizes.
-- Processing is performed by the local Flask server. Images are not uploaded to a third-party cloud service.
-- This is a learning-focused application, not a production deployment. Add authentication, HTTPS, upload limits and deployment hardening before exposing it to the public internet.
+## Deployment
 
+The repository includes a `render.yaml` Blueprint configuration. It defines the Python runtime, dependency installation, Gunicorn start command, Singapore region, and `/health` health-check endpoint.
 
-## V5 — Image Insights
-- Image Insights are calculated automatically as soon as an image is uploaded.
-- Mean intensity and standard deviation are calculated from the grayscale intensity image (0–255).
-- The 32-bin grayscale histogram is rendered immediately and refreshed after each processing operation.
-- Reset restores the original image and recalculates its statistics.
-- Histogram bars show intensity ranges and pixel counts on hover.
+The deployed application is available at **[https://prismlab.nullproduction.site](https://prismlab.nullproduction.site)**. GitHub stores the source code, Render hosts the Flask application, Cloudflare manages DNS, and Namecheap is the domain registrar.
 
-
-## V6 — RGB Histogram Analysis
-- Added separate 32-bin Red, Green and Blue histograms alongside the existing 32-bin grayscale intensity histogram.
-- Each RGB channel uses the 0–255 intensity range with 8 intensity levels per bin.
-- Histograms update immediately on upload and after each processing operation or reset.
-- Red, green and blue bars use distinct channel colors and tooltips show each bin's intensity range and pixel count.
-
-
-## V7 — Histogram Matching
-- Added a Histogram Matching operation to the Histogram Lab.
-- Users can upload a separate reference image (JPG, PNG or WEBP, maximum 20 MB).
-- Matching uses the CIE LAB lightness (L) channel to align source brightness distribution with the reference while retaining the source image's color channels.
-- Reference preview, filename and remove control are available in the module panel.
-- The operation returns a new processed image and refreshes grayscale and RGB Image Insights.
-- The Flask request-size limit was increased to support two base64-encoded images in one matching request.
-
-
-## V8 — Undo, Redo & Processing History
-
-V8 adds an in-session edit history while retaining the existing DIP modules and Histogram Matching.
-
-### New capabilities
-- Undo the latest processing operation and redo it later.
-- Select any visible timeline entry to restore that exact image state.
-- Start a new edit after Undo; the abandoned redo branch is removed automatically.
-- Reset returns to the original uploaded image while keeping later steps available through Redo.
-- Keyboard shortcuts: `Ctrl+Z` (Undo), `Ctrl+Y` or `Ctrl+Shift+Z` (Redo).
-- A new image starts a fresh history. The original image plus up to 8 recent processing steps are retained in the current browser session.
-- Operations now stack on the current processed result, making multi-step editing meaningful.
-
-History is kept in browser memory and is cleared when the page is reloaded or a different image is uploaded. The original uploaded image remains available as the first timeline entry.
-
-### Run
-```bash
-pip install -r requirements.txt
-python app.py
-```
-Then open `http://127.0.0.1:5000`.
-
-
-## V9 — Studio UI refinement
-
-V9 is a visual and responsive-interface update built on the V8 source project. Existing processing operations, module IDs, API routes, histogram analysis, histogram matching, and undo/redo behavior are retained.
-
-### Interface improvements
-- Refined dark studio theme with a more consistent visual hierarchy, spacing, typography and panel treatment.
-- Updated desktop sidebar, active-module styling, top bar, workspace header and export action.
-- Improved canvas toolbar, checkerboard preview stage, Original/Processed preview cards and processing-history presentation.
-- Refined module cards, range controls, numeric fields, dropdowns, selected-operation states and Apply/Reset actions.
-- Improved Image Insights cards and grayscale/RGB histogram presentation.
-- Updated mobile top bar and sticky horizontal module navigation; the active module scrolls into view automatically.
-- Reworked mobile spacing and touch targets for the workspace, controls, history and insights.
-- Added reduced-motion support and clearer keyboard focus outlines.
-
-### Compatibility
-V9 preserves the V8 Flask routes and existing JavaScript operation flow. The update is intended as a UI refinement, not a change to image-processing algorithms.
-
-### Run
-```bash
-pip install -r requirements.txt
-python app.py
-```
-Then open `http://127.0.0.1:5000`.
-
-
-## V10 — PrismLab brand identity
-
-V10 updates the application identity from PhotoLab to PrismLab, using the user's approved PrismLab name and a prism-inspired visual mark. Existing image-processing modules, API routes, histogram analysis, histogram matching, and Undo/Redo behavior are retained.
-
-### Branding updates
-- Updated the browser title, desktop sidebar brand, mobile header, footer and in-app Histogram Matching helper text to PrismLab.
-- Added a custom scalable SVG prism mark for the sidebar, mobile header and browser favicon.
-- Updated exported image filenames to `prismlab-result.png`.
-- Included the full PrismLab logo artwork in `brand-assets/PrismLab_Full_Logo.png` for use in presentations and project documentation.
-
-### Run
-```bash
-pip install -r requirements.txt
-python app.py
-```
-Then open `http://127.0.0.1:5000`.
-
-
-## Production deployment (Render)
-
-This repository includes a `render.yaml` Blueprint for a starter deployment. It uses Gunicorn rather than Flask's development server, pins the runtime to Python 3.12.11, and exposes `/health` for health checks.
-
-### Deploy from GitHub
-1. Create a new **private** GitHub repository named `prismlab` (or another name you prefer).
-2. Upload the contents of this project folder to the repository root. Do not upload the ZIP as a ZIP file; upload the extracted files and folders.
-3. In Render, choose **New → Blueprint** and connect the GitHub repository. Render reads `render.yaml` and creates the web service. If using **New → Web Service** instead, choose Python 3, set Build Command to `pip install -r requirements.txt`, and Start Command to `gunicorn --workers 1 --threads 4 --timeout 120 app:app`. Set Health Check Path to `/health`.
-4. Wait for the first deploy and test the generated `*.onrender.com` URL, including image upload, processing, histogram analysis, matching, and Undo/Redo.
-5. In the Render service's **Settings → Custom Domains**, add `prismlab.nullproduction.site`. Render will show the DNS target for the subdomain.
-6. In Namecheap, open **Domain List → Manage → Advanced DNS** for `nullproduction.site`. Add a CNAME record with Host `prismlab` and Value set to the exact Render hostname shown in the dashboard (for example, `your-service.onrender.com`). Do not guess the target. Remove only conflicting records for the `prismlab` host; leave unrelated records and the root `@` record unchanged.
-7. Return to Render and verify the custom domain. Wait for DNS propagation and automatic HTTPS issuance, then test `https://prismlab.nullproduction.site`.
-
-### Important deployment notes
-- The free Render web service is suitable for an initial test, not guaranteed always-on production use. Free services spin down after 15 minutes without inbound traffic and may take about a minute to wake up.
-- The application currently processes images in memory and does not save uploaded images to a permanent file store. Do not add persistent user data without designing appropriate storage and privacy controls.
-- Image-processing workloads such as K-Means and FFT can use substantial memory/CPU. Test with smaller images first and monitor Render logs/resources.
-- The current application has no user authentication or per-user rate limiting. Treat the first deployment as a public demo; do not publish sensitive/private images or expose it to heavy untrusted use. Add abuse protection before promoting it as a public production service.
-- Keep GitHub and hosting account credentials private. Never commit passwords, API tokens, private keys, or `.env` files.
-
+To deploy another copy, push the project files to GitHub, connect the repository to Render using **New → Blueprint**, and follow Render's custom-domain instructions. Copy DNS targets from the Render dashboard; do not guess them.
 
 ## Progressive Web App (PWA)
 
-PrismLab includes a web app manifest, Android-ready app icons, and a root-scoped service worker. Open the deployed HTTPS site in Chrome on Android and choose **Install app** (or use the browser menu if the install button is not offered).
+PrismLab includes a web app manifest, application icons, and a service worker. In a compatible browser, users can install PrismLab and open it in a standalone app window.
 
-The service worker caches the application shell and static interface assets so the workspace can reopen offline after the first successful visit. Image upload analysis and image-processing operations still require an internet connection because they are handled by the Flask/OpenCV service on Render. API requests (`/analyze`, `/process`, and `/health`) are deliberately not cached.
+The service worker caches the application shell and static interface resources for reopening the interface after a successful visit. Image upload, analysis, and processing still require an internet connection because they use the Flask/OpenCV backend hosted on Render. Requests to `/analyze`, `/process`, and `/health` are not cached.
 
-The PWA install prompt is browser-controlled and is shown only when the browser considers the site installable. The in-app Install app button invokes the native prompt when available and otherwise explains the Chrome menu fallback.
+## API endpoints
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/` | GET | Serves the PrismLab interface. |
+| `/analyze` | POST | Returns image statistics and grayscale/RGB histograms. |
+| `/process` | POST | Runs the selected image-processing operation and returns the result and updated insights. |
+| `/health` | GET | Health check for the hosting platform. |
+| `/service-worker.js` | GET | Serves the PWA service worker at the site root. |
+
+## Limitations and security
+
+- PrismLab does not currently use a database or user-account system.
+- Images are processed in memory and are not saved as permanent user records by the application.
+- Undo/Redo history is kept in browser memory and is not retained after a page reload.
+- Hosted image analysis and processing require an internet connection.
+- Large images and intensive operations such as K-Means and FFT may require more processing time and memory.
+- The Render Free service can spin down after inactivity, so the first request after a period without traffic may take longer.
+- The current project does not include authentication or per-user rate limiting. Treat the public deployment as an educational demonstration and avoid uploading sensitive images.
+- Never commit passwords, API tokens, private keys, or secret configuration files to GitHub.
+
+## Project release
+
+**PrismLab v1.0 — Digital Image Processing Studio**
+
+Developed as a practical Digital Image Processing project for learning, experimentation, and laboratory demonstration.
+
+---
+
+<div align="center"><strong>PrismLab — Explore. Process. Analyze.</strong></div>
